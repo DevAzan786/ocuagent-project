@@ -1,0 +1,203 @@
+# ==============================================================================
+# 👁️ OcuAgent Platform - Unified .gitignore
+# Covering: Monorepo Orchestration | FastAPI & PyTorch | React Web | React Native
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# 📦 Node.js & Monorepo Dependencies
+# ------------------------------------------------------------------------------
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+.pnpm-store/
+.npm/
+
+# ------------------------------------------------------------------------------
+# 🐍 Python, Virtual Environments & ML Pipeline
+# ------------------------------------------------------------------------------
+.venv/
+venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.installed.cfg
+*.egg
+.eggs/
+develop-eggs/
+dist/
+downloads/
+eggs/
+parts/
+var/
+wheels/
+share/python-wheels/
+
+# PyTorch / ML Model Weights & Checkpoints (Store large models in artifact stores/HuggingFace)
+checkpoints/
+*.pt
+*.pth
+*.onnx
+*.bin
+!backend/app/static/**
+
+# Testing, Linting & Coverage
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.dmypy.json
+dmypy.json
+.hypothesis/
+.coverage
+.coverage.*
+nosetests.xml
+coverage.xml
+htmlcov/
+*.cover
+
+# Local SQLite databases and runtime journals
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+*.db-wal
+*.db-shm
+
+# ------------------------------------------------------------------------------
+# ⚛️ Web Frontend (React + Vite)
+# ------------------------------------------------------------------------------
+frontend/dist/
+frontend/dist-ssr/
+frontend/.vite/
+*.tsbuildinfo
+.eslintcache
+
+# Playwright & End-to-End Testing Reports
+playwright-report/
+test-results/
+blob-report/
+playwright/.cache/
+frontend/playwright-report/
+frontend/test-results/
+
+# ------------------------------------------------------------------------------
+# 📱 Mobile Application (React Native / Android / iOS)
+# ------------------------------------------------------------------------------
+# Metro Bundler
+.metro-health-check*
+mobile/.expo/
+mobile/.expo-shared/
+
+# Android Native Builds
+mobile/android/.gradle/
+mobile/android/build/
+mobile/android/app/build/
+mobile/android/**/*.apk
+mobile/android/**/*.aab
+mobile/android/local.properties
+mobile/android/.cxx/
+mobile/android/debug.keystore
+*.keystore
+*.jks
+
+# iOS Native Builds
+mobile/ios/Pods/
+mobile/ios/build/
+mobile/ios/DerivedData/
+mobile/ios/*.xcworkspace
+mobile/ios/*.xcuserdata/
+mobile/ios/Podfile.lock
+
+# ------------------------------------------------------------------------------
+# 🔒 Environment Variables, Credentials & Secret Keys
+# ------------------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+!.env.template
+*.pem
+*.key
+*.cert
+*.crt
+credentials.json
+token.json
+service_account.json
+
+# ------------------------------------------------------------------------------
+# 🖥️ Operating Systems & IDE Workspace Settings
+# ------------------------------------------------------------------------------
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# IDEs & Editors
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+*.swp
+*.swo
+*.sublime-workspace
+*.sublime-project
+
+# ------------------------------------------------------------------------------
+# 🧹 Temporary Scratch & Audit Artifacts
+# ------------------------------------------------------------------------------
+# Project documentation and generated reports are excluded below.
+.audit-tools/
+scratch/
+tmp/
+temp/
+*.tmp
+*.bak
+
+# Current native Android project: retain source and signing configuration locally.
+ocuagent-app/.gradle/
+ocuagent-app/.kotlin/
+ocuagent-app/build/
+ocuagent-app/app/build/
+ocuagent-app/local.properties
+ocuagent-app/.cxx/
+
+# Local modeling data and generated results; keep notebooks and helper scripts.
+Modeling/APTOS-2019/train_images/
+Modeling/APTOS-2019/test_images/
+Modeling/ODIR/ODIR-5K/
+Modeling/ODIR/full_df.csv
+Modeling/refuge2/REFUGE2/
+Modeling/*.zip
+Modeling/checkpoints/
+Modeling/outputs/
+Modeling/deploy/
+Modeling/thesis_assets/
+/ocuagent_complete_output/
+/docs/
+
+# Additional exported model and evaluation artifacts.
+*.h5
+*.keras
+*.safetensors
+*.ckpt
+*.tflite
+*.pkl
+*.joblib
+*.weights
+*.model
+.ipynb_checkpoints/

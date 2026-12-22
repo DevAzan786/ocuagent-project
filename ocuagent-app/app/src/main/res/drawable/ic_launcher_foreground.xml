@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer concentric scanner ring -->
+    <path
+        android:pathData="M54,54m-27,0a27,27 0,1 1,54 0a27,27 0,1 1,-54 0"
+        android:strokeWidth="2.5"
+        android:strokeColor="#71F8E4"
+        android:fillColor="#00000000" />
+    <!-- Clinical Eye contour -->
+    <path
+        android:pathData="M54,34C40.5,34 29.2,42.4 25,54C29.2,65.6 40.5,74 54,74C67.5,74 78.8,65.6 83,54C78.8,42.4 67.5,34 54,34ZM54,67C46.8,67 41,61.2 41,54C41,46.8 46.8,41 54,41C61.2,41 67,46.8 67,54C67,61.2 61.2,67 54,67Z"
+        android:fillColor="#FFFFFF" />
+    <!-- Pupil core -->
+    <path
+        android:pathData="M54,54m-7,0a7,7 0,1 1,14 0a7,7 0,1 1,-14 0"
+        android:fillColor="#005C55" />
+    <!-- Glowing light reflection pip -->
+    <path
+        android:pathData="M56.5,51.5m-2.2,0a2.2,2.2 0,1 1,4.4 0a2.2,2.2 0,1 1,-4.4 0"
+        android:fillColor="#71F8E4" />
+    <!-- Crosshair focus markers -->
+    <path
+        android:pathData="M54,26L54,30M54,78L54,82M26,54L30,54M78,54L82,54"
+        android:strokeWidth="2"
+        android:strokeColor="#71F8E4"
+        android:strokeLineCap="round" />
+</vector>

@@ -1,0 +1,21 @@
+{
+  "name": "ocuagent-workspace",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "frontend"
+  ],
+  "scripts": {
+    "dev": "npm --prefix frontend run dev",
+    "build": "npm --prefix frontend run build",
+    "preview": "npm --prefix frontend run preview",
+    "lint": "npm --prefix frontend run lint",
+    "typecheck": "npm --prefix frontend run typecheck",
+    "test": "npm --prefix frontend run test",
+    "test:e2e": "npm --prefix frontend run test",
+    "backend:dev": "powershell -Command \"cd backend; uv run uvicorn app.main:app --reload --port 8000\"",
+    "backend:test": "powershell -Command \"cd backend; uv run pytest\"",
+    "backend:lint": "powershell -Command \"cd backend; uv run ruff check .\""
+  }
+}

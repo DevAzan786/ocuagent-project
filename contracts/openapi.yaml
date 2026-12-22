@@ -1,0 +1,1158 @@
+openapi: 3.1.0
+info:
+  title: OcuAgent Clinical API
+  version: 1.0.0
+  description: >
+    Official REST and SSE API for the OcuAgent autonomous ophthalmology screening platform.
+    Enforces multi-tenancy, canonical identity, versioned optimistic concurrency, and strict clinician approval.
+servers:
+  - url: /api/v1
+    description: Current host API v1 prefix
+
+paths:
+  /health:
+    get:
+      summary: Service health check
+      operationId: getHealth
+      tags: [System]
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+
+  /session:
+    get:
+      summary: Get current authenticated session and permissions
+      operationId: getCurrentSession
+      tags: [Auth]
+      responses:
+        '200':
+          description: Active session details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserSession'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /logout:
+    post:
+      summary: Revoke session and invalidate cookies
+      operationId: logout
+      tags: [Auth]
+      responses:
+        '204':
+          description: Successfully logged out
+
+  /memberships:
+    get:
+      summary: List user tenant and clinic memberships
+      operationId: listMemberships
+      tags: [Auth]
+      responses:
+        '200':
+          description: List of authorized memberships
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Membership'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /session/tenant:
+    post:
+      summary: Switch active tenant context
+      operationId: switchTenant
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tenant_id]
+              properties:
+                tenant_id:
+                  type: string
+                  format: uuid
+      responses:
+        '200':
+          description: Active tenant updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserSession'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /registrations:
+    post:
+      summary: Atomically register a new patient and initialize encounter
+      operationId: createRegistration
+      tags: [Registration]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatientRegistrationRequest'
+      responses:
+        '201':
+          description: Patient registered and encounter created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PatientRegistrationResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /registration-drafts:
+    post:
+      summary: Create or save an incomplete registration draft
+      operationId: createRegistrationDraft
+      tags: [Registration]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegistrationDraftPayload'
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistrationDraft'
+
+  /registration-drafts/{id}:
+    get:
+      summary: Retrieve an existing registration draft
+      operationId: getRegistrationDraft
+      tags: [Registration]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistrationDraft'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      summary: Update registration draft with optimistic version lock
+      operationId: updateRegistrationDraft
+      tags: [Registration]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegistrationDraftUpdate'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistrationDraft'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /patients:
+    get:
+      summary: Search and list patients in the active clinic
+      operationId: listPatients
+      tags: [Patients]
+      parameters:
+        - name: query
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 25
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PatientIdentity'
+
+  /patients/{id}:
+    get:
+      summary: Get patient demographic details
+      operationId: getPatient
+      tags: [Patients]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Patient'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /encounters/{id}:
+    get:
+      summary: Get encounter details and clinical state
+      operationId: getEncounter
+      tags: [Encounters]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Encounter'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /encounters/{id}/intake/messages:
+    get:
+      summary: List intake conversational messages
+      operationId: getIntakeMessages
+      tags: [Intake]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/IntakeMessage'
+    post:
+      summary: Post a conversational intake message
+      operationId: createIntakeMessage
+      tags: [Intake]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IntakeMessageCreate'
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntakeMessage'
+
+  /encounters/{id}/intake/draft:
+    get:
+      summary: Get unsent composer draft
+      operationId: getIntakeDraft
+      tags: [Intake]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntakeDraft'
+    put:
+      summary: Save unsent composer draft
+      operationId: saveIntakeDraft
+      tags: [Intake]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IntakeDraftSave'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntakeDraft'
+
+  /encounters/{id}/intake/summary:
+    get:
+      summary: Extracted clinical intake summary
+      operationId: getIntakeSummary
+      tags: [Intake]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntakeSummary'
+
+  /upload-policy:
+    get:
+      summary: Get upload constraints and allowed MIME types
+      operationId: getUploadPolicy
+      tags: [Images]
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadPolicy'
+
+  /encounters/{id}/uploads:
+    post:
+      summary: Request upload intent for fundus image (OD or OS)
+      operationId: requestUploadIntent
+      tags: [Images]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UploadIntentRequest'
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadIntentResponse'
+
+  /uploads/{id}/complete:
+    post:
+      summary: Notify backend that upload to storage completed
+      operationId: completeUpload
+      tags: [Images]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageAsset'
+
+  /worklist:
+    get:
+      summary: Ophthalmologist review queue sorted by priority and wait time
+      operationId: getWorklist
+      tags: [Worklist]
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/EncounterStatus'
+        - name: priority
+          in: query
+          schema:
+            $ref: '#/components/schemas/Priority'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/WorklistItem'
+
+  /dashboard/summary:
+    get:
+      summary: High-level queue metrics and statistics
+      operationId: getDashboardSummary
+      tags: [Worklist]
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardSummary'
+
+  /encounters/{id}/review:
+    get:
+      summary: Fetch review context and current draft
+      operationId: getReviewDraft
+      tags: [Review]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewDraft'
+    patch:
+      summary: Persist changes to review draft with version check
+      operationId: updateReviewDraft
+      tags: [Review]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewDraftUpdate'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewDraft'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /encounters/{id}/approve:
+    post:
+      summary: Clinician signs off and approves the clinical report
+      operationId: approveEncounter
+      tags: [Review]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewApprovalRequest'
+      responses:
+        '200':
+          description: Successfully signed and approved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewDraft'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /encounters/{id}/reject:
+    post:
+      summary: Clinician rejects the proposal with reason
+      operationId: rejectEncounter
+      tags: [Review]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewRejectionRequest'
+      responses:
+        '200':
+          description: Successfully rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewDraft'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /appointments:
+    get:
+      summary: List clinic schedule appointments
+      operationId: listAppointments
+      tags: [Scheduling]
+      parameters:
+        - name: date
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Appointment'
+    post:
+      summary: Book a new clinic appointment
+      operationId: createAppointment
+      tags: [Scheduling]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AppointmentCreate'
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+components:
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      schema:
+        type: string
+      description: Unique transaction key to prevent duplicate mutations
+
+  schemas:
+    HealthStatus:
+      type: object
+      required: [status, timestamp, version]
+      properties:
+        status:
+          type: string
+          example: healthy
+        timestamp:
+          type: string
+          format: date-time
+        version:
+          type: string
+          example: 1.0.0
+
+    Priority:
+      type: string
+      enum: [URGENT, MODERATE, ROUTINE]
+
+    EncounterStatus:
+      type: string
+      enum: [draft, processing, awaiting_review, approved, rejected]
+
+    Laterality:
+      type: string
+      enum: [OD, OS, OU]
+
+    Gender:
+      type: string
+      enum: [M, F, Other]
+
+    UserRole:
+      type: string
+      enum: [RECEPTION, OPHTHALMOLOGIST, TENANT_ADMIN, PLATFORM_OPERATOR]
+
+    UserSession:
+      type: object
+      required: [user_id, email, name, role, active_tenant_id]
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+        role:
+          $ref: '#/components/schemas/UserRole'
+        active_tenant_id:
+          type: string
+          format: uuid
+        active_tenant_name:
+          type: string
+
+    Membership:
+      type: object
+      required: [tenant_id, tenant_name, role]
+      properties:
+        tenant_id:
+          type: string
+          format: uuid
+        tenant_name:
+          type: string
+        role:
+          $ref: '#/components/schemas/UserRole'
+
+    PatientIdentity:
+      type: object
+      required: [id, encounterId, mrn, name, age, gender]
+      properties:
+        id:
+          type: string
+          format: uuid
+        encounterId:
+          type: string
+          format: uuid
+        mrn:
+          type: string
+        name:
+          type: string
+        age:
+          type: integer
+        gender:
+          $ref: '#/components/schemas/Gender'
+
+    Patient:
+      type: object
+      required: [id, tenant_id, mrn, name, age, gender, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenant_id:
+          type: string
+          format: uuid
+        mrn:
+          type: string
+        name:
+          type: string
+        age:
+          type: integer
+        gender:
+          $ref: '#/components/schemas/Gender'
+        phone:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+
+    PatientRegistrationRequest:
+      type: object
+      required: [name, age, gender, mrn]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        age:
+          type: integer
+          minimum: 0
+          maximum: 130
+        gender:
+          $ref: '#/components/schemas/Gender'
+        mrn:
+          type: string
+        phone:
+          type: string
+        draft_id:
+          type: string
+          format: uuid
+          description: Optional draft ID to mark as completed
+
+    PatientRegistrationResponse:
+      type: object
+      required: [patient_id, encounter_id, identity]
+      properties:
+        patient_id:
+          type: string
+          format: uuid
+        encounter_id:
+          type: string
+          format: uuid
+        identity:
+          $ref: '#/components/schemas/PatientIdentity'
+
+    RegistrationDraftPayload:
+      type: object
+      properties:
+        name:
+          type: string
+        age:
+          type: integer
+        gender:
+          $ref: '#/components/schemas/Gender'
+        phone:
+          type: string
+        mrn:
+          type: string
+
+    RegistrationDraft:
+      type: object
+      required: [id, version, payload, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        version:
+          type: integer
+        payload:
+          $ref: '#/components/schemas/RegistrationDraftPayload'
+        updated_at:
+          type: string
+          format: date-time
+
+    RegistrationDraftUpdate:
+      type: object
+      required: [expected_version, payload]
+      properties:
+        expected_version:
+          type: integer
+        payload:
+          $ref: '#/components/schemas/RegistrationDraftPayload'
+
+    Encounter:
+      type: object
+      required: [id, patient_id, clinic_id, status, priority, version, started_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        patient_id:
+          type: string
+          format: uuid
+        clinic_id:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/EncounterStatus'
+        priority:
+          $ref: '#/components/schemas/Priority'
+        version:
+          type: integer
+        started_at:
+          type: string
+          format: date-time
+
+    IntakeMessage:
+      type: object
+      required: [id, sequence, role, text, timestamp]
+      properties:
+        id:
+          type: string
+          format: uuid
+        sequence:
+          type: integer
+        role:
+          type: string
+          enum: [user, assistant, system]
+        text:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+
+    IntakeMessageCreate:
+      type: object
+      required: [text]
+      properties:
+        client_message_id:
+          type: string
+        text:
+          type: string
+
+    IntakeDraft:
+      type: object
+      required: [encounter_id, version, text, updated_at]
+      properties:
+        encounter_id:
+          type: string
+          format: uuid
+        version:
+          type: integer
+        text:
+          type: string
+        updated_at:
+          type: string
+          format: date-time
+
+    IntakeDraftSave:
+      type: object
+      required: [expected_version, text]
+      properties:
+        expected_version:
+          type: integer
+        text:
+          type: string
+
+    IntakeSummary:
+      type: object
+      required: [chief_complaint, onset, systemic_conditions, extraction_revision]
+      properties:
+        chief_complaint:
+          type: string
+        onset:
+          type: string
+        systemic_conditions:
+          type: array
+          items:
+            type: string
+        extraction_revision:
+          type: integer
+
+    UploadPolicy:
+      type: object
+      required: [max_bytes, allowed_mime_types]
+      properties:
+        max_bytes:
+          type: integer
+          example: 26214400
+        allowed_mime_types:
+          type: array
+          items:
+            type: string
+          example: ['image/jpeg', 'image/png', 'image/tiff']
+
+    UploadIntentRequest:
+      type: object
+      required: [laterality, mime_type, file_size_bytes, checksum_sha256]
+      properties:
+        laterality:
+          $ref: '#/components/schemas/Laterality'
+        mime_type:
+          type: string
+        file_size_bytes:
+          type: integer
+        checksum_sha256:
+          type: string
+
+    UploadIntentResponse:
+      type: object
+      required: [asset_id, upload_url, method, headers, expires_at]
+      properties:
+        asset_id:
+          type: string
+          format: uuid
+        upload_url:
+          type: string
+        method:
+          type: string
+          example: PUT
+        headers:
+          type: object
+          additionalProperties:
+            type: string
+        expires_at:
+          type: string
+          format: date-time
+
+    ImageAsset:
+      type: object
+      required: [id, encounter_id, laterality, status, dimensions]
+      properties:
+        id:
+          type: string
+          format: uuid
+        encounter_id:
+          type: string
+          format: uuid
+        laterality:
+          $ref: '#/components/schemas/Laterality'
+        status:
+          type: string
+          enum: [uploaded, validating, valid, invalid]
+        dimensions:
+          type: object
+          properties:
+            width:
+              type: integer
+            height:
+              type: integer
+
+    WorklistItem:
+      type: object
+      required: [id, mrn, patient_name, age, gender, priority, wait_minutes, status, stage]
+      properties:
+        id:
+          type: string
+          format: uuid
+        mrn:
+          type: string
+        patient_name:
+          type: string
+        age:
+          type: integer
+        gender:
+          $ref: '#/components/schemas/Gender'
+        priority:
+          $ref: '#/components/schemas/Priority'
+        wait_minutes:
+          type: integer
+        status:
+          $ref: '#/components/schemas/EncounterStatus'
+        stage:
+          type: string
+
+    DashboardSummary:
+      type: object
+      required: [total_active, urgent_count, moderate_count, routine_count, awaiting_review_count, overdue_appointments_count]
+      properties:
+        total_active:
+          type: integer
+        urgent_count:
+          type: integer
+        moderate_count:
+          type: integer
+        routine_count:
+          type: integer
+        awaiting_review_count:
+          type: integer
+        overdue_appointments_count:
+          type: integer
+          description: Confirmed appointments in the current tenant whose end time has passed and whose status remains scheduled.
+
+    CareDirective:
+      type: object
+      required: [id, label, checked]
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        checked:
+          type: boolean
+
+    ReviewDraft:
+      type: object
+      required: [version, status, priority, notes, directives]
+      properties:
+        version:
+          type: integer
+        status:
+          $ref: '#/components/schemas/EncounterStatus'
+        priority:
+          $ref: '#/components/schemas/Priority'
+        notes:
+          type: string
+        directives:
+          type: array
+          items:
+            $ref: '#/components/schemas/CareDirective'
+
+    ReviewDraftUpdate:
+      type: object
+      required: [expected_version, notes, priority, directives]
+      properties:
+        expected_version:
+          type: integer
+        notes:
+          type: string
+        priority:
+          $ref: '#/components/schemas/Priority'
+        directives:
+          type: array
+          items:
+            $ref: '#/components/schemas/CareDirective'
+
+    ReviewApprovalRequest:
+      type: object
+      required: [expected_version, notes, priority, directives]
+      properties:
+        expected_version:
+          type: integer
+        notes:
+          type: string
+        priority:
+          $ref: '#/components/schemas/Priority'
+        override_reason:
+          type: string
+        directives:
+          type: array
+          items:
+            $ref: '#/components/schemas/CareDirective'
+
+    ReviewRejectionRequest:
+      type: object
+      required: [expected_version, rejection_reason]
+      properties:
+        expected_version:
+          type: integer
+        rejection_reason:
+          type: string
+
+    Appointment:
+      type: object
+      required: [id, patient_id, patient_name, mrn, start_time, end_time, status, version]
+      properties:
+        id:
+          type: string
+          format: uuid
+        patient_id:
+          type: string
+          format: uuid
+        patient_name:
+          type: string
+        mrn:
+          type: string
+        start_time:
+          type: string
+          format: date-time
+        end_time:
+          type: string
+          format: date-time
+        resource:
+          type: string
+        status:
+          type: string
+        version:
+          type: integer
+
+    AppointmentCreate:
+      type: object
+      required: [patient_id, start_time, end_time]
+      properties:
+        patient_id:
+          type: string
+          format: uuid
+        start_time:
+          type: string
+          format: date-time
+        end_time:
+          type: string
+          format: date-time
+        resource:
+          type: string
+
+    ProblemDetail:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+          example: https://api.ocuagent.invalid/problems/conflict
+        title:
+          type: string
+          example: Version conflict
+        status:
+          type: integer
+          example: 409
+        code:
+          type: string
+          example: CONFLICT
+        detail:
+          type: string
+        request_id:
+          type: string
+        current_version:
+          type: integer
+        validation_errors:
+          type: array
+          items:
+            type: object
+            properties:
+              loc:
+                type: array
+                items:
+                  type: string
+              msg:
+                type: string
+              type:
+                type: string
+
+  responses:
+    Unauthorized:
+      description: Authentication required or session expired
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+
+    Forbidden:
+      description: Insufficient permissions for tenant or action
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+
+    NotFound:
+      description: Requested resource was not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+
+    Conflict:
+      description: Optimistic concurrency revision conflict
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+
+    ValidationError:
+      description: Request payload failed schema validation
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'

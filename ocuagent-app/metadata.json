@@ -1,0 +1,6 @@
+{
+  "name": "OcuAgent",
+  "description": "Clinical ophthalmology companion for diabetic patients to track Diabetic Retinopathy diagnostics, view Grad-CAM heatmaps, monitor longitudinal progression, and schedule specialist consultations.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
